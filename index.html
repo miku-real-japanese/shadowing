@@ -25,6 +25,10 @@ h1{font:700 clamp(22px,5vw,30px)/1.15 "Zen Maru Gothic",sans-serif;margin:0 0 12
 .ja mark,.en mark,.list mark{color:inherit;border-radius:4px;padding:0 2px}
 mark.v{background:#ffe08a}mark.g{background:#c9e2ff}
 .legend{display:flex;gap:12px;font-size:12px;color:#5f6f6d;margin-top:8px}.legend mark{font-size:12px}
+rt{font-size:.5em;font-weight:500;color:#9a5a4a}
+.list rt{font-size:.55em}
+body.nofuri rt{display:none}
+.ja{line-height:1.9}
 .hid{filter:blur(8px);user-select:none}
 .turn{display:flex;align-items:center;gap:10px;margin-top:10px;height:26px;color:#DE4141;font-weight:700;opacity:0;transition:opacity .2s}
 .turn.on{opacity:1}
@@ -87,6 +91,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff8ee;outline-offs
     <button class="opt" id="oLoop" aria-pressed="false">Repeat this line</button>
     <button class="opt" id="oAuto" aria-pressed="true">Auto next</button>
     <button class="opt" id="oShort" aria-pressed="true">Skip short replies</button>
+    <button class="opt" id="oFuri" aria-pressed="true">Furigana</button>
     <button class="opt" id="oJa" aria-pressed="true">Japanese</button>
     <button class="opt" id="oEn" aria-pressed="true">English</button>
     <select class="opt" id="speed" aria-label="Speed">
@@ -100,18 +105,28 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff8ee;outline-offs
 {
 let ALL=[];
 const $=id=>document.getElementById(id);
-function hl(el,text,marks,side){
+function addText(el,text,a,b,fr){
+  let pos=a;
+  (fr||[]).forEach(([s,l,r])=>{
+    if(s<pos||s+l>b)return;
+    if(s>pos)el.append(text.slice(pos,s));
+    const ru=document.createElement('ruby');ru.append(text.slice(s,s+l));
+    const rt=document.createElement('rt');rt.textContent=r;ru.append(rt);el.append(ru);pos=s+l;
+  });
+  if(pos<b)el.append(text.slice(pos,b));
+}
+function hl(el,text,marks,side,fr){
   el.textContent='';
   const spans=[];
   (marks||[]).forEach(m=>{const s=m[side];let i=text.indexOf(s);while(i>=0&&spans.some(p=>i<p[1]&&i+s.length>p[0]))i=text.indexOf(s,i+1);if(i>=0)spans.push([i,i+s.length,m[2]])});
   spans.sort((a,b)=>a[0]-b[0]);
   let pos=0;
-  spans.forEach(([a,b,t])=>{if(a<pos)return;el.append(text.slice(pos,a));const k=document.createElement('mark');k.className=t;k.textContent=text.slice(a,b);el.append(k);pos=b});
-  el.append(text.slice(pos));
+  spans.forEach(([a,b,t])=>{if(a<pos)return;addText(el,text,pos,a,fr);const k=document.createElement('mark');k.className=t;addText(k,text,a,b,fr);el.append(k);pos=b});
+  addText(el,text,pos,text.length,fr);
 }
 const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const isShort=c=>!(c[4]&&c[4].length)&&c[2].replace(/[、。！？!?…・\s「」()（）]/g,'').length<=5;
-const opt={mode:'shadow',loop:false,auto:true,short:true,ja:true,en:true};
+const opt={furi:true,mode:'shadow',loop:false,auto:true,short:true,ja:true,en:true};
 let pass=0,cues=[],idx=0,yt=null,ytReady=false,M=null,ready=false,playing=false,timer=0,poll=0,raf=0;
 
 function filter(){
@@ -124,7 +139,7 @@ function render(){
   const c=cues[idx];if(!c)return;
   $('pos').textContent=(idx+1)+' / '+cues.length;
   $('time').textContent=fmt(c[0]);
-  hl($('ja'),c[2],c[4],0);hl($('en'),c[3],c[4],1);
+  hl($('ja'),c[2],c[4],0,c[5]);hl($('en'),c[3],c[4],1);
   $('ja').classList.toggle('hid',!opt.ja);$('en').classList.toggle('hid',!opt.en);
   const lis=$('list').children;
   for(let i=0;i<lis.length;i++)lis[i].classList.toggle('cur',i===idx);
@@ -136,7 +151,7 @@ function buildList(){
     const li=document.createElement('li');
     const t=document.createElement('span');t.className='t';t.textContent=fmt(c[0]);
     const d=document.createElement('div');
-    const j=document.createElement('div');j.className='lj';hl(j,c[2],c[4],0);
+    const j=document.createElement('div');j.className='lj';hl(j,c[2],c[4],0,c[5]);
     const e=document.createElement('div');e.className='le';hl(e,c[3],c[4],1);
     d.append(j,e);li.append(t,d);
     li.onclick=()=>{stop();idx=i;render();start()};
@@ -187,6 +202,8 @@ $('play').onclick=()=>playing?stop():start();
 $('prev').onclick=()=>{const w=playing;stop();idx=Math.max(0,idx-1);render();if(w)start()};
 $('next').onclick=()=>{const w=playing;stop();idx=Math.min(cues.length-1,idx+1);render();if(w)start()};
 const tog=(id,k,f)=>{$(id).onclick=()=>{opt[k]=!opt[k];$(id).setAttribute('aria-pressed',opt[k]);f?f():render()}};
+tog('oFuri','furi',()=>{document.body.classList.toggle('nofuri',!opt.furi);try{localStorage.setItem('shFuri',opt.furi?'1':'0')}catch(e){}});
+try{if(localStorage.getItem('shFuri')==='0'){opt.furi=false;$('oFuri').setAttribute('aria-pressed','false');document.body.classList.add('nofuri')}}catch(e){}
 tog('oLoop','loop');tog('oAuto','auto');tog('oJa','ja');tog('oEn','en');
 tog('oShort','short',()=>{stop();filter()});
 try{const sv=localStorage.getItem('shGap');if(sv)$('gap').value=sv}catch(e){}
