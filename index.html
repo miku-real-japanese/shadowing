@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Native Onsen Shadowing</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Nunito+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#DE4141;color:#1c2a29;font:16px/1.55 "Nunito Sans","Zen Maru Gothic",system-ui,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:16px 14px 24px}
+h1{font:700 clamp(22px,5vw,30px)/1.15 "Zen Maru Gothic",sans-serif;margin:0 0 12px;color:#f1ece2}
+.vid{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000;margin-bottom:12px}
+.vid>div,.vid iframe{position:absolute;inset:0;width:100%;height:100%}
+.pick{display:block;color:#f1ece2;font-size:14px;margin:0 0 12px}
+.pick select{display:block;width:100%;margin-top:6px;background:#fff8ee;color:#1c2a29;padding:0 12px;font-size:16px}
+#aud{display:none}
+.vid.audio{aspect-ratio:auto;height:0;margin:0}
+.msg{color:#f1ece2;text-align:center;padding:20px}
+.hint{color:#f1ece2;font-size:13px;margin:-4px 0 12px;opacity:.85}
+.card{background:#fff8ee;border-radius:18px;padding:18px 20px;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+.step{font-size:13px;color:#5f6f6d;display:flex;justify-content:space-between}
+.ja{font:700 clamp(21px,5vw,30px)/1.4 "Zen Maru Gothic",sans-serif;margin:8px 0 4px;min-height:1.4em}
+.en{font-size:16px;color:#5f6f6d;margin:0;min-height:1.5em}
+.ja mark,.en mark,.list mark{color:inherit;border-radius:4px;padding:0 2px}
+mark.v{background:#ffe08a}mark.g{background:#c9e2ff}
+.legend{display:flex;gap:12px;font-size:12px;color:#5f6f6d;margin-top:8px}.legend mark{font-size:12px}
+.hid{filter:blur(8px);user-select:none}
+.turn{display:flex;align-items:center;gap:10px;margin-top:10px;height:26px;color:#DE4141;font-weight:700;opacity:0;transition:opacity .2s}
+.turn.on{opacity:1}
+.ring{width:20px;height:20px;border-radius:50%;border:3px solid #DE4141;animation:br 1.2s ease-in-out infinite}
+@keyframes br{50%{transform:scale(1.35);opacity:.5}}
+.bar{height:6px;border-radius:3px;background:#e6dccb;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#DE4141}
+button,select{font:inherit;min-height:44px;border-radius:12px;border:0;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid #fff8ee;outline-offset:2px}
+.ctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.ctl button{background:rgba(255,255,255,.14);color:#f1ece2;font-weight:700}
+.ctl .play{background:#fff8ee;color:#DE4141;font-size:18px}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 10px}
+.mode{background:rgba(255,255,255,.12);color:#f1ece2;font-weight:700;padding:10px;display:flex;flex-direction:column;align-items:center;line-height:1.3}
+.mode small{font-weight:400;font-size:12px;opacity:.85;margin-top:2px}
+.mode[aria-pressed=true]{background:#f1ece2;color:#DE4141}
+.gapbox{display:block;background:rgba(255,255,255,.12);color:#f1ece2;border-radius:12px;padding:10px 14px;margin:0 0 10px;font-size:14px}
+.gapbox input{display:block;width:100%;margin-top:6px;accent-color:#fff8ee;height:28px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{background:rgba(255,255,255,.12);color:#f1ece2;padding:0 14px;font-size:14px}
+.opt[aria-pressed=true]{background:#f1ece2;color:#DE4141}
+.list{list-style:none;margin:14px 0 0;padding:0;background:#fff8ee;border-radius:16px;max-height:380px;overflow-y:auto}
+.list li{display:grid;grid-template-columns:50px minmax(0,1fr);gap:8px;padding:10px 14px;border-top:1px solid #e6dccb;cursor:pointer}
+.list li:first-child{border-top:0}.list li.cur{background:#fbe0dc}
+.list .t{font-size:13px;color:#5f6f6d;padding-top:3px}
+.list .lj{font-family:"Zen Maru Gothic",sans-serif;font-weight:700}.list .le{font-size:14px;color:#5f6f6d}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Native Onsen Shadowing</h1>
+  <label class="pick">Choose a conversation
+    <select id="conv" aria-label="Conversation"><option>Loading…</option></select>
+  </label>
+  <div class="vid" id="vidbox"><div id="yt"></div></div>
+  <audio id="aud" preload="auto" playsinline></audio>
+  <p class="hint" id="hint">No sound? Tap ▶ on the video once, then use the buttons below.</p>
+  <section class="card" aria-live="polite">
+    <div class="step"><span id="pos"></span><span id="time"></span></div>
+    <p class="ja" id="ja"></p>
+    <p class="en" id="en"></p>
+    <div class="turn" id="turn"><span class="ring"></span><span id="turnTxt">Your turn!</span></div>
+    <div class="bar"><i id="prog"></i></div>
+    <div class="legend"><span><mark class="v">word</mark> N3+ vocabulary</span><span><mark class="g">grammar</mark> N3+ grammar</span></div>
+  </section>
+  <div class="ctl">
+    <button id="prev">◀ Back</button>
+    <button id="play" class="play">▶ Play</button>
+    <button id="next">Next ▶</button>
+  </div>
+  <div class="modes" role="group" aria-label="Mode">
+    <button class="mode" id="mShadow" aria-pressed="true">Shadowing<small>Listen, then speak along</small></button>
+    <button class="mode" id="mRepeat" aria-pressed="false">Repeat after<small>Listen, then speak in the pause</small></button>
+  </div>
+  <label class="gapbox">Speaking time: <b id="gapv">3x</b> the sentence
+    <input type="range" id="gap" min="1" max="6" step="0.5" value="3" aria-label="Speaking time">
+  </label>
+  <div class="opts">
+
+    <button class="opt" id="oLoop" aria-pressed="false">Repeat this line</button>
+    <button class="opt" id="oAuto" aria-pressed="true">Auto next</button>
+    <button class="opt" id="oShort" aria-pressed="true">Skip short replies</button>
+    <button class="opt" id="oJa" aria-pressed="true">Japanese</button>
+    <button class="opt" id="oEn" aria-pressed="true">English</button>
+    <select class="opt" id="speed" aria-label="Speed">
+      <option value="0.5">0.5x</option><option value="0.75">0.75x</option>
+      <option value="1" selected>1x</option><option value="1.25">1.25x</option>
+    </select>
+  </div>
+  <ol class="list" id="list"></ol>
+</div>
+<script>
+{
+let ALL=[];
+const $=id=>document.getElementById(id);
+function hl(el,text,marks,side){
+  el.textContent='';
+  const spans=[];
+  (marks||[]).forEach(m=>{const s=m[side];let i=text.indexOf(s);while(i>=0&&spans.some(p=>i<p[1]&&i+s.length>p[0]))i=text.indexOf(s,i+1);if(i>=0)spans.push([i,i+s.length,m[2]])});
+  spans.sort((a,b)=>a[0]-b[0]);
+  let pos=0;
+  spans.forEach(([a,b,t])=>{if(a<pos)return;el.append(text.slice(pos,a));const k=document.createElement('mark');k.className=t;k.textContent=text.slice(a,b);el.append(k);pos=b});
+  el.append(text.slice(pos));
+}
+const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+const isShort=c=>!(c[4]&&c[4].length)&&c[2].replace(/[、。！？!?…・\s「」()（）]/g,'').length<=5;
+const opt={mode:'shadow',loop:false,auto:true,short:true,ja:true,en:true};
+let pass=0,cues=[],idx=0,yt=null,ytReady=false,M=null,ready=false,playing=false,timer=0,poll=0,raf=0;
+
+function filter(){
+  const cur=cues[idx];
+  cues=opt.short?ALL.filter(c=>!isShort(c)):ALL.slice();
+  idx=cur?Math.max(0,cues.findIndex(c=>c[0]>=cur[0])):0;
+  buildList();
+}
+function render(){
+  const c=cues[idx];if(!c)return;
+  $('pos').textContent=(idx+1)+' / '+cues.length;
+  $('time').textContent=fmt(c[0]);
+  hl($('ja'),c[2],c[4],0);hl($('en'),c[3],c[4],1);
+  $('ja').classList.toggle('hid',!opt.ja);$('en').classList.toggle('hid',!opt.en);
+  const lis=$('list').children;
+  for(let i=0;i<lis.length;i++)lis[i].classList.toggle('cur',i===idx);
+  const li=lis[idx];if(li){const L=$('list');const top=li.offsetTop-L.offsetTop;if(top<L.scrollTop||top>L.scrollTop+L.clientHeight-60)L.scrollTop=top-40}
+}
+function buildList(){
+  const L=$('list');L.innerHTML='';
+  cues.forEach((c,i)=>{
+    const li=document.createElement('li');
+    const t=document.createElement('span');t.className='t';t.textContent=fmt(c[0]);
+    const d=document.createElement('div');
+    const j=document.createElement('div');j.className='lj';hl(j,c[2],c[4],0);
+    const e=document.createElement('div');e.className='le';hl(e,c[3],c[4],1);
+    d.append(j,e);li.append(t,d);
+    li.onclick=()=>{stop();idx=i;render();start()};
+    L.append(li);
+  });
+  render();
+}
+const speed=()=>parseFloat($('speed').value);
+const AUD=$('aud');
+const MY={pause:()=>yt&&ytReady&&yt.pauseVideo(),play:(s,r)=>{yt.unMute();yt.setVolume(100);yt.setPlaybackRate(r);yt.seekTo(s,true);yt.playVideo()},time:()=>yt.getCurrentTime()};
+const MA={pause:()=>AUD.pause(),play:(s,r)=>{AUD.playbackRate=r;AUD.currentTime=s;const p=AUD.play();if(p)p.catch(()=>stop())},time:()=>AUD.currentTime};
+function stop(){
+  playing=false;pass=0;clearTimeout(timer);clearInterval(poll);cancelAnimationFrame(raf);
+  if(ready&&M)M.pause();
+  label('');$('prog').style.width='0';$('play').textContent='▶ Play';
+}
+function start(){if(!ready)return;playing=true;$('play').textContent='❚❚ Stop';playCue()}
+function label(t){$('turnTxt').textContent=t;$('turn').classList.toggle('on',!!t)}
+function playCue(){
+  const c=cues[idx];render();
+  label(opt.mode==='shadow'?(pass===0?'Listen first…':'Shadow! Say it together with the audio'):'Listen…');
+  M.play(c[0],speed());
+  clearInterval(poll);
+  poll=setInterval(()=>{
+    if(!playing){clearInterval(poll);return}
+    if(M.time()>=c[1]-0.08){clearInterval(poll);M.pause();after()}
+  },40);
+}
+function after(){
+  if(!playing)return;
+  const c=cues[idx],len=(c[1]-c[0])/speed(),g=parseFloat($('gap').value);
+  let wait,next;
+  if(opt.mode==='shadow'&&pass===0){wait=1.2;label('Get ready to shadow…');next=()=>{pass=1;playCue()}}
+  else if(opt.mode==='shadow'){wait=Math.max(1.5,len*g);label('Once more on your own!');next=go}
+  else{wait=Math.max(1.5,len*g);label('Your turn! Say it out loud');next=go}
+  const t0=performance.now();
+  const tick=()=>{if(!playing)return;const p=Math.min(1,(performance.now()-t0)/(wait*1000));$('prog').style.width=p*100+'%';if(p<1)raf=requestAnimationFrame(tick)};
+  tick();
+  timer=setTimeout(()=>{$('prog').style.width='0';if(playing)next()},wait*1000);
+}
+function go(){
+  pass=0;
+  if(opt.loop)return playCue();
+  if(opt.auto&&idx<cues.length-1){idx++;return playCue()}
+  stop();
+}
+$('play').onclick=()=>playing?stop():start();
+$('prev').onclick=()=>{const w=playing;stop();idx=Math.max(0,idx-1);render();if(w)start()};
+$('next').onclick=()=>{const w=playing;stop();idx=Math.min(cues.length-1,idx+1);render();if(w)start()};
+const tog=(id,k,f)=>{$(id).onclick=()=>{opt[k]=!opt[k];$(id).setAttribute('aria-pressed',opt[k]);f?f():render()}};
+tog('oLoop','loop');tog('oAuto','auto');tog('oJa','ja');tog('oEn','en');
+tog('oShort','short',()=>{stop();filter()});
+try{const sv=localStorage.getItem('shGap');if(sv)$('gap').value=sv}catch(e){}
+const showGap=()=>{$('gapv').textContent=$('gap').value+'x'};showGap();
+$('gap').oninput=()=>{showGap();try{localStorage.setItem('shGap',$('gap').value)}catch(e){}};
+const setMode=m=>{opt.mode=m;$('mShadow').setAttribute('aria-pressed',m==='shadow');$('mRepeat').setAttribute('aria-pressed',m==='repeat');const w=playing;stop();if(w)start()};
+$('mShadow').onclick=()=>setMode('shadow');$('mRepeat').onclick=()=>setMode('repeat');
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='SELECT')return;
+  if(e.key===' '){e.preventDefault();$('play').click()}
+  if(e.key==='ArrowRight')$('next').click();
+  if(e.key==='ArrowLeft')$('prev').click();
+});
+let wantYT=null;
+function loadYT(id){
+  M=MY;ready=false;$('vidbox').classList.remove('audio');$('hint').hidden=false;
+  if(ytReady){yt.cueVideoById(id);ready=true;return}
+  wantYT=id;
+  if(!window.YT&&!document.getElementById('ytapi')){const s=document.createElement('script');s.id='ytapi';s.src='https://www.youtube.com/iframe_api';document.head.append(s)}
+}
+window.onYouTubeIframeAPIReady=()=>{
+  yt=new YT.Player('yt',{videoId:wantYT,
+    playerVars:{playsinline:1,controls:1,rel:0,disablekb:1,cc_load_policy:0,iv_load_policy:3},
+    events:{onReady:()=>{ytReady=true;if(M===MY)ready=true;yt.unMute();yt.setVolume(100)},
+      onStateChange:e=>{if(e.data===1&&M===MY){yt.unMute();if(!playing){playing=true;$('play').textContent='❚❚ Stop';playCue()}}}}});
+};
+function loadAudio(url){
+  M=MA;$('vidbox').classList.add('audio');$('hint').hidden=true;
+  if(ytReady)yt.pauseVideo();
+  AUD.src=url;ready=true;
+}
+const BASE=(document.currentScript&&document.currentScript.dataset.base)||'';
+async function openConv(id){
+  stop();
+  try{
+    const r=await fetch(BASE+'data/'+encodeURIComponent(id)+'.json');
+    if(!r.ok)throw 0;
+    const d=await r.json();
+    ALL=d.cues;cues=[];idx=0;
+    if(d.youtube)loadYT(d.youtube);else loadAudio(d.audio);
+    filter();
+    try{localStorage.setItem('shConv',id)}catch(e){}
+    if(location.hash.slice(1)!==id)history.replaceState(null,'','#'+id);
+  }catch(e){$('ja').textContent='Could not load this conversation.';$('en').textContent='Please reload the page.'}
+}
+(async()=>{
+  const sel=$('conv');
+  try{
+    const list=await (await fetch(BASE+'catalog.json')).json();
+    sel.innerHTML='';
+    list.forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.title;sel.append(o)});
+    let first=location.hash.slice(1);
+    if(!list.some(c=>c.id===first)){try{first=localStorage.getItem('shConv')}catch(e){first=''}}
+    if(!list.some(c=>c.id===first))first=list[0].id;
+    sel.value=first;sel.onchange=()=>openConv(sel.value);
+    openConv(first);
+  }catch(e){sel.innerHTML='<option>Could not load the list</option>'}
+})();
+}
+</script>
+</body>
+</html>
